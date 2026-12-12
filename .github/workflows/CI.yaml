@@ -1,94 +1,40 @@
-name: "CI"
+name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: ["*"]
   pull_request:
-    branches: [ main ]
+    branches: ["*"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   cs:
-    name: "Code style"
-    runs-on: ubuntu-latest
-    steps:
-      - name: "Git: checkout"
-        uses: actions/checkout@v4
-
-      - name: "PHP: setup 8.3"
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          coverage: none
-          tools: php-cs-fixer
-
-      - name: "Composer: validate"
-        run: composer validate --strict
-
-      - name: "Composer: install"
-        run: composer install --prefer-dist --no-interaction --no-progress
-
-      - name: "Php-CS-Fixer: version"
-        run: vendor/bin/php-cs-fixer -V
-
-      - name: "Php-CS-Fixer: check"
-        run: vendor/bin/php-cs-fixer fix --diff --dry-run
+    uses: smnandre/.github/.github/workflows/CS.yml@main
+    with:
+      php-version: '8.3'
 
   sa:
-    name: "Static Analysis"
-    runs-on: ubuntu-latest
-    steps:
-      - name: "Git: checkout"
-        uses: actions/checkout@v4
-
-      - name: "PHP: setup 8.4"
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          coverage: pcov
-          tools: phpstan
-
-      - name: "Composer: install"
-        run: composer install --prefer-dist --no-interaction --no-progress
-
-      - name: "PHPStan: version"
-        run: vendor/bin/phpstan --version
-
-      - name: "PHPStan: analyze"
-        run: vendor/bin/phpstan
+    uses: smnandre/.github/.github/workflows/SA.yml@main
+    with:
+      php-version: '8.4'
 
   tests:
-    name: "Tests (PHP ${{ matrix.php-version }})"
-    runs-on: ubuntu-latest
     strategy:
-      matrix:
-        php-version: ['8.3', '8.4']
       fail-fast: false
-    steps:
-      - name: "Git: checkout"
-        uses: actions/checkout@v4
-
-      - name: "PHP: setup ${{ matrix.php-version }}"
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php-version }}
-          coverage: pcov
-          tools: phpunit
-
-      - name: "Composer: install"
-        run: composer install --prefer-dist --no-interaction --no-progress
-
-      - name: "PHPUnit: unit tests"
-        run: vendor/bin/phpunit
-
-      - name: "PHPUnit: all tests with coverage"
-        run: vendor/bin/phpunit --coverage-clover=coverage.xml
-
-      - name: "Codecov: upload coverage"
-        uses: codecov/codecov-action@v5
-        if: matrix.php-version == '8.4'
-        with:
-          files: ./coverage.xml
+      matrix:
+        php: ['8.3', '8.4', '8.5', '8.6']
+        dependencies: ['high']
+        include:
+          - php: '8.3'
+            dependencies: 'low'
+    uses: smnandre/.github/.github/workflows/tests.yml@main
+    with:
+      php-version: ${{ matrix.php }}
+      dependencies: ${{ matrix.dependencies }}
